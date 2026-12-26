@@ -1,0 +1,1 @@
+export const CATEGORIES = ["Tiles", "Doors & Windows", "Steel", "Bricks & Blocks", "Wood", "Sanitaryware", "Electrical", "Other"];
