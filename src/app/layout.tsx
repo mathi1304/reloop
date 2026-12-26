@@ -3,6 +3,7 @@ import { Manrope } from "next/font/google";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import NavLinks from "@/components/NavLinks";
 import "./globals.css";
 
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
@@ -26,25 +27,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={manrope.variable}>
       <body className="font-sans antialiased">
-        <header className="flex items-center justify-between bg-forest px-6 py-4 text-cream md:px-16">
+        <header className="flex flex-wrap items-center justify-between gap-3 bg-forest px-6 py-4 text-cream md:px-16">
           <Link href="/" className="text-2xl font-extrabold">reloop<span className="text-sage">.</span></Link>
-          <nav className="flex items-center gap-4 text-sm font-semibold">
-            <Link href="/marketplace">Marketplace</Link>
-            {user ? (
-              <>
-                <Link href="/dashboard">Dashboard</Link>
-                <Link href="/transport">Transport</Link>
-<Link href="/handover">Handover</Link>
-                <form action={signOut}>
-                  <button className="rounded-full bg-cream px-4 py-2 text-forest">Log out</button>
-                </form>
-              </>
-            ) : (
-              <>
-                <Link href="/login">Login</Link>
-                <Link href="/signup" className="rounded-full bg-cream px-4 py-2 text-forest">Get Started</Link>
-              </>
-            )}
+          <nav className="flex flex-wrap items-center gap-4 text-sm font-semibold">
+            <NavLinks signedIn={!!user} signOut={signOut} />
           </nav>
         </header>
         {children}

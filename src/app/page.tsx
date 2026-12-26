@@ -23,8 +23,8 @@ export default function Home() {
           </h1>
           <p className="mt-6 max-w-md text-lg text-cream/80">Buy, sell and track construction materials. Reduce waste, save resources and build sustainably.</p>
           <div className="mt-8 flex flex-wrap gap-4">
-            <Link href="/marketplace" className="rounded-full bg-cream px-8 py-4 font-semibold text-forest transition hover:-translate-y-0.5">Explore Materials →</Link>
-            <Link href="/signup" className="rounded-full border border-cream/60 px-8 py-4 font-semibold transition hover:bg-cream/10">List Your Materials</Link>
+                    <Link href="/signup" className="rounded-full bg-cream px-8 py-4 font-semibold text-forest">Explore Materials →</Link>
+            <Link href="/signup" className="rounded-full border border-cream/60 px-8 py-4 font-semibold">List Your Materials</Link>  
           </div>
         </div>
       </section>

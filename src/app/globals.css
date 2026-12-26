@@ -14,3 +14,8 @@ body { background: var(--color-cream); color: var(--color-ink); }
   .field { @apply w-full rounded-xl border border-ink/20 bg-white px-4 py-3 outline-none focus:border-forest; }
   .btn { @apply inline-block rounded-full bg-forest px-6 py-3 font-semibold text-cream disabled:opacity-50; }
 }
+@keyframes fall { to { transform: translate(80px, 110vh) rotate(360deg); } }
+@keyframes sway { 50% { transform: translateX(12px); } }
+.leaf { animation: fall linear infinite; opacity: .6; }
+.sway { animation: sway 6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .leaf, .sway { animation: none; } }

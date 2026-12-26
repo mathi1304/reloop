@@ -2,11 +2,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import AuthShell from "@/components/AuthShell";
 
 export default function Login() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -19,20 +21,21 @@ export default function Login() {
     });
     if (error) {
       setError(error.message);
-      setBusy(false);
-      return;
+      return setBusy(false);
     }
-    router.push("/dashboard");
+    router.push("/choose");
     router.refresh();
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto mt-16 max-w-sm space-y-4 px-6">
-      <h1 className="text-3xl font-extrabold">Welcome back</h1>
-      <input name="email" type="email" placeholder="Email" required className="field" />
-      <input name="password" type="password" placeholder="Password" required className="field" />
-      {error && <p className="text-sm text-red-700">{error}</p>}
-      <button disabled={busy} className="btn w-full">{busy ? "Signing in..." : "Log in"}</button>
-    </form>
+    <AuthShell tab="login">
+      <form onSubmit={submit} className="space-y-4">
+        <input name="email" type="email" placeholder="✉  Email address" required className="field" />
+        <input name="password" type={show ? "text" : "password"} placeholder="🔒  Password" required className="field" />
+        <label className="flex gap-2 text-sm"><input type="checkbox" onChange={(e) => setShow(e.target.checked)} />Show password</label>
+        {error && <p className="text-sm text-red-700">{error}</p>}
+        <button disabled={busy} className="btn w-full">{busy ? "Signing in..." : "Login →"}</button>
+      </form>
+    </AuthShell>
   );
 }
