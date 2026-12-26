@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { CATEGORIES } from "@/lib/constants";
+import PriceHint from "@/components/PriceHint";
 
 export default function AddMaterial() {
   const router = useRouter();
@@ -58,9 +59,7 @@ export default function AddMaterial() {
       <div className="grid grid-cols-2 gap-4">
         <input name="quantity" type="number" min="1" placeholder="Quantity" required className="field" />
         <select name="unit" className="field">{["pieces", "kg", "bags", "sq.ft"].map((u) => <option key={u}>{u}</option>)}</select>
-        <select name="condition" className="field">
-          <option value="new">New</option><option value="good">Good</option><option value="fair">Fair</option>
-        </select>
+       <PriceHint />
         <input name="price" type="number" min="0" step="0.01" placeholder="Price per unit (₹)" required className="field" />
       </div>
       <input name="location" placeholder="Area (e.g. Peelamedu)" required className="field" />
