@@ -22,6 +22,8 @@ import {
   type PoolOrderInput,
   type VehicleId,
 } from "@/lib/pooling";
+import CoimbatoreRouteMap from "@/components/CoimbatoreRouteMap";
+import AlgorithmExplainerModal from "@/components/AlgorithmExplainerModal";
 
 export interface SavedPoolRow {
   id: string;
@@ -172,6 +174,7 @@ export default function TransportPoolClient({ liveOrders, savedPools, signedIn }
                 {useDemo ? `Switch to Live (${liveOrders.length})` : "Preview Simulator"}
               </button>
             )}
+            <AlgorithmExplainerModal buttonLabel="How Pooling Math Works" />
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight">Transport Pooling</h1>
           <p className="max-w-2xl text-sm text-ink/70">
@@ -222,8 +225,14 @@ export default function TransportPoolClient({ liveOrders, savedPools, signedIn }
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left: selectable orders */}
-        <section className="space-y-3 lg:col-span-7">
+        {/* Left: selectable orders & interactive route map */}
+        <section className="space-y-4 lg:col-span-7">
+          <CoimbatoreRouteMap
+            orderedStops={evaluation.orderedStops}
+            totalRouteKm={evaluation.totalRouteKm}
+            vehicleName={evaluation.vehicle.name}
+          />
+
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-extrabold">
               {useDemo ? "Nearby Coimbatore Orders (Sample)" : "Your Eligible Active Transactions"}
