@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
-import { Leaf, Recycle, IndianRupee, CheckCircle2 } from "lucide-react";
+import { Leaf, Recycle, IndianRupee, CheckCircle2, Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { aggregateImpact, type ImpactRecordInput } from "@/lib/impact";
+
+export const dynamic = "force-dynamic";
 
 type ImpactRow = {
   quantity: number;
@@ -12,6 +15,18 @@ type ImpactRow = {
 };
 
 export default async function Impact() {
+  if (!isSupabaseConfigured()) {
+    return (
+      <main className="mx-auto max-w-6xl space-y-6 px-6 py-10">
+        <h1 className="text-3xl font-extrabold">Impact &amp; Waste Diversion Analytics</h1>
+        <p className="rounded-3xl border border-ink/10 bg-white p-8 text-sm text-ink/65">
+          Sign in with Supabase configured to view live Coimbatore diversion analytics and download
+          your CSV impact report.
+        </p>
+      </main>
+    );
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -74,15 +89,23 @@ export default async function Impact() {
 
   return (
     <main className="mx-auto max-w-6xl space-y-8 px-6 py-10">
-      <div>
-        <span className="rounded-full bg-sage/35 px-3 py-1 text-xs font-bold text-forest">
-          COIMBATORE CIRCULAR IMPACT
-        </span>
-        <h1 className="mt-2 text-3xl font-extrabold">Impact &amp; Waste Diversion Analytics</h1>
-        <p className="mt-1 text-sm text-ink/65">
-          Real-time C&amp;D material diversion calculated from verified QR handovers using
-          category-specific density and embodied carbon factors.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="rounded-full bg-sage/35 px-3 py-1 text-xs font-bold text-forest">
+            COIMBATORE CIRCULAR IMPACT
+          </span>
+          <h1 className="mt-2 text-3xl font-extrabold">Impact &amp; Waste Diversion Analytics</h1>
+          <p className="mt-1 text-sm text-ink/65">
+            Real-time C&amp;D material diversion calculated from verified QR handovers using
+            category-specific density and embodied carbon factors.
+          </p>
+        </div>
+        <a
+          href="/impact/export"
+          className="btn inline-flex items-center gap-2 text-sm"
+        >
+          <Download size={15} /> Download CSV Report
+        </a>
       </div>
 
       {/* Platform-wide KPIs */}
