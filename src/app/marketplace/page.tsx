@@ -6,6 +6,7 @@ import { CATEGORIES } from "@/lib/constants";
 import { COIMBATORE_LOCALITIES } from "@/lib/coimbatore";
 import { rankListingsForBuyer, type MatchableListing } from "@/lib/matcher";
 import { CONDITION_TO_GRADE, type MaterialCondition } from "@/lib/pricing";
+import AlgorithmExplainerModal from "@/components/AlgorithmExplainerModal";
 
 type Props = {
   searchParams: Promise<{
@@ -155,7 +156,8 @@ export default async function Marketplace({ searchParams }: Props) {
             fit (15%).
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <AlgorithmExplainerModal buttonLabel="How Match Score Works" />
           <Link
             href="/materials/new"
             className="rounded-full border border-forest/20 bg-white px-4 py-2 text-sm font-bold text-forest hover:border-forest"
