@@ -10,6 +10,7 @@ import { CATEGORIES } from "@/lib/constants";
 import { COIMBATORE_LOCALITIES } from "@/lib/coimbatore";
 import type { MaterialCondition } from "@/lib/pricing";
 import PriceHint from "@/components/PriceHint";
+import VoiceInputButton from "@/components/VoiceInputButton";
 
 const SAMPLE_PROMPTS = [
   "200 sq.ft unused vitrified floor tiles in RS Puram",
@@ -174,18 +175,27 @@ export default function AddMaterial() {
           <input
             value={aiNote}
             onChange={(e) => setAiNote(e.target.value)}
-            placeholder="e.g. 200 sq.ft unused vitrified floor tiles in RS Puram"
+            placeholder="Speak or type: e.g. 200 sq.ft unused vitrified floor tiles in RS Puram"
             className="w-full rounded-xl border border-cream/20 bg-cream/10 px-4 py-2.5 text-sm text-cream placeholder:text-cream/55 outline-none focus:border-sage"
           />
-          <button
-            type="button"
-            disabled={aiBusy}
-            onClick={() => runAutofill()}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sage px-4 py-2.5 text-sm font-extrabold text-forest disabled:opacity-50"
-          >
-            <Wand2 size={15} />
-            {aiBusy ? "Parsing..." : "Autofill"}
-          </button>
+          <div className="flex shrink-0 items-start gap-2">
+            <VoiceInputButton
+              disabled={aiBusy}
+              onTranscript={(spoken) => {
+                setAiNote(spoken);
+                runAutofill(spoken);
+              }}
+            />
+            <button
+              type="button"
+              disabled={aiBusy}
+              onClick={() => runAutofill()}
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sage px-4 py-2.5 text-sm font-extrabold text-forest disabled:opacity-50"
+            >
+              <Wand2 size={15} />
+              {aiBusy ? "Parsing..." : "Autofill"}
+            </button>
+          </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {SAMPLE_PROMPTS.map((sample) => (
