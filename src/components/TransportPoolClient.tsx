@@ -44,6 +44,7 @@ export default function TransportPoolClient({ liveOrders, savedPools, signedIn }
   const hasLive = liveOrders.length > 0;
   const [useDemo, setUseDemo] = useState(!hasLive);
   const [vehicleId, setVehicleId] = useState<VehicleId>("tata_ace");
+  const [routeToRecyclingHub, setRouteToRecyclingHub] = useState(false);
 
   const activeOrders = useDemo ? SAMPLE_COIMBATORE_ORDERS : liveOrders;
 
@@ -60,8 +61,8 @@ export default function TransportPoolClient({ liveOrders, savedPools, signedIn }
   );
 
   const evaluation = useMemo(
-    () => evaluatePoolSelection(selectedOrders, vehicleId),
-    [selectedOrders, vehicleId]
+    () => evaluatePoolSelection(selectedOrders, vehicleId, { routeToRecyclingHub }),
+    [selectedOrders, vehicleId, routeToRecyclingHub]
   );
 
   const shareById = useMemo(() => {
@@ -85,7 +86,7 @@ export default function TransportPoolClient({ liveOrders, savedPools, signedIn }
   }
 
   function autoClusterBest() {
-    const clusters = clusterOrdersIntoPools(activeOrders, vehicleId);
+    const clusters = clusterOrdersIntoPools(activeOrders, vehicleId, { routeToRecyclingHub });
     if (clusters.length > 0) {
       setSelectedIds(clusters[0].orderedStops.map((s) => s.id));
       setMessage({
@@ -119,6 +120,7 @@ export default function TransportPoolClient({ liveOrders, savedPools, signedIn }
           vehicleId,
           transactionIds: selectedOrders.map((o) => o.id),
           customArea: evaluation.routeAreaSummary,
+          routeToRecyclingHub,
         }),
       });
       const data = await res.json();
@@ -184,7 +186,7 @@ export default function TransportPoolClient({ liveOrders, savedPools, signedIn }
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {(["tata_ace", "bolero"] as VehicleId[]).map((vid) => {
+          {(["tata_ace", "bolero", "eicher"] as VehicleId[]).map((vid) => {
             const spec = VEHICLES[vid];
             const active = vehicleId === vid;
             return (
@@ -192,14 +194,14 @@ export default function TransportPoolClient({ liveOrders, savedPools, signedIn }
                 key={vid}
                 type="button"
                 onClick={() => setVehicleId(vid)}
-                className={`rounded-2xl border px-4 py-2.5 text-left text-sm transition ${
+                className={`rounded-2xl border px-3.5 py-2 text-left text-xs transition sm:text-sm ${
                   active
                     ? "border-forest bg-forest text-cream shadow-md"
                     : "border-ink/15 bg-white text-ink hover:border-forest"
                 }`}
               >
                 <p className="font-bold">{spec.name}</p>
-                <p className={`text-xs ${active ? "text-sage" : "text-ink/55"}`}>
+                <p className={`text-[11px] ${active ? "text-sage" : "text-ink/55"}`}>
                   Base ₹{spec.baseFareInr} · ₹{spec.ratePerKmInr}/km
                 </p>
               </button>
@@ -231,7 +233,38 @@ export default function TransportPoolClient({ liveOrders, savedPools, signedIn }
             orderedStops={evaluation.orderedStops}
             totalRouteKm={evaluation.totalRouteKm}
             vehicleName={evaluation.vehicle.name}
+            routeToRecyclingHub={routeToRecyclingHub}
           />
+
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 px-4 py-3 text-xs font-semibold text-amber-950">
+            <span className="flex items-center gap-2.5">
+              <input
+                type="checkbox"
+                checked={routeToRecyclingHub}
+                onChange={(e) => setRouteToRecyclingHub(e.target.checked)}
+                className="h-4 w-4 accent-forest"
+              />
+              <span>
+                <b>Milk-Run Drop-off: Route to Pollachi Road C&amp;D Recycling Plant</b> (adds final
+                gold leg + authorized scrap/aggregate intake payout)
+              </span>
+            </span>
+            {routeToRecyclingHub && evaluation.recyclerScrapPayoutInr > 0 && (
+              <span className="shrink-0 rounded-full bg-forest px-2.5 py-1 text-[11px] font-bold text-sage">
+                +₹{evaluation.recyclerScrapPayoutInr} payout
+              </span>
+            )}
+          </label>
+
+          {evaluation.hasMixedFinishWarning && (
+            <p className="flex items-center gap-2 rounded-2xl border border-forest/15 bg-white px-4 py-2.5 text-xs text-ink/75">
+              <AlertTriangle size={14} className="shrink-0 text-amber-700" />
+              <span>
+                <b>FINISH Material Guardrail:</b> Selected trip carries multiple FINISH lots (e.g.
+                tiles/doors). Keep pallets tagged separately on truck to prevent shade/spec mixing.
+              </span>
+            </p>
+          )}
 
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-extrabold">
@@ -271,6 +304,17 @@ export default function TransportPoolClient({ liveOrders, savedPools, signedIn }
                     <span className="rounded-full bg-cream px-2 py-0.5 text-[11px] font-semibold text-forest">
                       {order.category}
                     </span>
+                    {share && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          share.materialClass === "FINISH"
+                            ? "bg-amber-100 text-amber-900"
+                            : "bg-sage/35 text-forest"
+                        }`}
+                      >
+                        {share.materialClass === "FINISH" ? "FINISH" : "BULK"}
+                      </span>
+                    )}
                   </div>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink/60">
                     <span className="inline-flex items-center gap-1">
@@ -380,6 +424,11 @@ export default function TransportPoolClient({ liveOrders, savedPools, signedIn }
                 <p className="mt-1 text-2xl font-extrabold text-sage">
                   ₹{evaluation.driverNetProfitInr.toLocaleString("en-IN")}
                 </p>
+                {evaluation.recyclerScrapPayoutInr > 0 && (
+                  <p className="text-[10px] text-cream/75">
+                    incl. ₹{evaluation.recyclerScrapPayoutInr} C&amp;D plant payout
+                  </p>
+                )}
               </div>
               <div className="rounded-2xl bg-cream/10 p-3.5">
                 <p className="flex items-center gap-1 text-[11px] text-cream/70">

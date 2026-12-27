@@ -3,13 +3,19 @@
 import { useEffect, useRef } from "react";
 import "leaflet/dist/leaflet.css";
 import { Route } from "lucide-react";
-import { COIMBATORE_LOCALITIES, findLocality, roadDistanceKm } from "@/lib/coimbatore";
+import {
+  COIMBATORE_LOCALITIES,
+  findLocality,
+  getRecyclingHub,
+  roadDistanceKm,
+} from "@/lib/coimbatore";
 import type { PoolOrderShare } from "@/lib/pooling";
 
 interface Props {
   orderedStops: PoolOrderShare[];
   totalRouteKm: number;
   vehicleName: string;
+  routeToRecyclingHub?: boolean;
 }
 
 type LeafletContainer = HTMLDivElement & { _leaflet_id?: number };
@@ -18,6 +24,7 @@ export default function CoimbatoreRouteMap({
   orderedStops,
   totalRouteKm,
   vehicleName,
+  routeToRecyclingHub = false,
 }: Props) {
   const ref = useRef<LeafletContainer>(null);
 
@@ -30,7 +37,6 @@ export default function CoimbatoreRouteMap({
       const container = ref.current;
       if (cancelled || !container) return;
 
-      // Guard against React StrictMode / rapid re-mount stale Leaflet instance
       if (container._leaflet_id) {
         delete container._leaflet_id;
       }
@@ -41,6 +47,7 @@ export default function CoimbatoreRouteMap({
         attribution: "&copy; OpenStreetMap contributors",
       }).addTo(map);
 
+      const hub = getRecyclingHub();
       const stops = orderedStops.map((stop, i) => ({
         stop,
         idx: i + 1,
@@ -50,7 +57,7 @@ export default function CoimbatoreRouteMap({
       for (const loc of COIMBATORE_LOCALITIES) {
         const here = stops.filter((s) => s.loc.name === loc.name);
         const marker = L.circleMarker([loc.lat, loc.lng], {
-          radius: here.length ? 11 : loc.isRecyclingHub ? 8 : 5,
+          radius: loc.isRecyclingHub && routeToRecyclingHub ? 12 : here.length ? 11 : loc.isRecyclingHub ? 8 : 5,
           color: "#14241b",
           weight: 2,
           fillColor: loc.isRecyclingHub ? "#fcd34d" : here.length ? "#9bc480" : "#ffffff",
@@ -61,6 +68,7 @@ export default function CoimbatoreRouteMap({
         popup.style.whiteSpace = "pre-line";
         popup.textContent = [
           `${loc.name} (${loc.zone})`,
+          ...(loc.isRecyclingHub && routeToRecyclingHub ? ["Authorized C&D Final Drop-off"] : []),
           ...here.map((s) => `Stop ${s.idx}: ${s.stop.weightKg} kg · ₹${s.stop.shareInr}`),
         ].join("\n");
         marker.bindPopup(popup);
@@ -70,6 +78,8 @@ export default function CoimbatoreRouteMap({
             permanent: true,
             direction: "top",
           });
+        } else if (loc.isRecyclingHub && routeToRecyclingHub) {
+          marker.bindTooltip("C&D Hub", { permanent: true, direction: "bottom" });
         }
       }
 
@@ -88,7 +98,27 @@ export default function CoimbatoreRouteMap({
           .addTo(map);
       }
 
-      const focus = stops.length ? stops.map((s) => s.loc) : COIMBATORE_LOCALITIES;
+      // Draw final gold drop-off leg to Pollachi Road C&D Recycling Plant when enabled
+      if (routeToRecyclingHub && stops.length > 0) {
+        const lastLoc = stops[stops.length - 1].loc;
+        if (lastLoc.name !== hub.name) {
+          L.polyline(
+            [
+              [lastLoc.lat, lastLoc.lng],
+              [hub.lat, hub.lng],
+            ],
+            { color: "#d97706", weight: 4, dashArray: "6 6" }
+          )
+            .bindTooltip(`${roadDistanceKm(lastLoc.name, hub.name)} km → Pollachi Rd C&D Plant`)
+            .addTo(map);
+        }
+      }
+
+      const focus = stops.length
+        ? routeToRecyclingHub
+          ? [...stops.map((s) => s.loc), hub]
+          : stops.map((s) => s.loc)
+        : COIMBATORE_LOCALITIES;
       map.fitBounds(
         L.latLngBounds(focus.map((l) => [l.lat, l.lng] as [number, number])),
         { padding: [40, 40], maxZoom: 13 }
@@ -100,7 +130,7 @@ export default function CoimbatoreRouteMap({
       cancelled = true;
       map?.remove();
     };
-  }, [orderedStops]);
+  }, [orderedStops, routeToRecyclingHub]);
 
   return (
     <section className="overflow-hidden rounded-3xl border border-ink/10 bg-forest text-cream shadow-lg">
@@ -128,8 +158,9 @@ export default function CoimbatoreRouteMap({
         className="relative z-0 isolate h-80 w-full bg-[#e8ede5] sm:h-96"
       />
       <p className="px-5 py-3 text-xs text-cream/70">
-        Numbers show optimized pickup order; tap any marker for weight &amp; cost split. Dashed
-        legs show straight connectors with Haversine × 1.3 road distance estimates.
+        {routeToRecyclingHub
+          ? "Gold dashed leg routes final bulk/clearance drop-off directly to the Authorized Pollachi Road C&D Recycling Plant."
+          : "Numbers show optimized pickup order; tap any marker for weight & cost split. Toggle C&D Plant routing below for Grade C milk-runs."}
       </p>
     </section>
   );

@@ -1,7 +1,11 @@
-import { findLocality, roadDistanceKm } from "./coimbatore";
-import { estimateWeightKg } from "./pricing";
+import { findLocality, getRecyclingHub, roadDistanceKm } from "./coimbatore";
+import {
+  estimateWeightKg,
+  getMaterialClass,
+  type MaterialClass,
+} from "./pricing";
 
-export type VehicleId = "tata_ace" | "bolero";
+export type VehicleId = "tata_ace" | "bolero" | "eicher";
 
 export interface VehicleSpec {
   id: VehicleId;
@@ -27,13 +31,23 @@ export const VEHICLES: Record<VehicleId, VehicleSpec> = {
   },
   bolero: {
     id: "bolero",
-    name: "Mahindra Bolero Pickup (1,500 kg)",
+    name: "Bolero Pickup (1,500 kg)",
     capacityKg: 1500,
     baseFareInr: 1250,
     ratePerKmInr: 50,
     fuelCostPerKmInr: 12.5,
     soloMinTripInr: 1850,
     maintenanceBufferInr: 200,
+  },
+  eicher: {
+    id: "eicher",
+    name: "Eicher 14ft (4,000 kg)",
+    capacityKg: 4000,
+    baseFareInr: 2100,
+    ratePerKmInr: 68,
+    fuelCostPerKmInr: 19.5,
+    soloMinTripInr: 3200,
+    maintenanceBufferInr: 350,
   },
 };
 
@@ -52,6 +66,7 @@ export interface PoolOrderInput {
 
 export interface PoolOrderShare extends PoolOrderInput {
   weightKg: number;
+  materialClass: MaterialClass;
   localityName: string;
   zone: string;
   shareInr: number;
@@ -60,10 +75,19 @@ export interface PoolOrderShare extends PoolOrderInput {
   savingsPct: number;
 }
 
+export interface PoolEvaluationOptions {
+  routeToRecyclingHub?: boolean;
+}
+
 export interface PoolEvaluation {
   vehicle: VehicleSpec;
   orderedStops: PoolOrderShare[];
   routeAreaSummary: string;
+  routeToRecyclingHub: boolean;
+  recyclingHubName: string | null;
+  recyclingLegKm: number;
+  recyclerScrapPayoutInr: number;
+  hasMixedFinishWarning: boolean;
   combinedWeightKg: number;
   utilizationPct: number;
   overCapacity: boolean;
@@ -127,14 +151,14 @@ export const SAMPLE_COIMBATORE_ORDERS: PoolOrderInput[] = [
   },
   {
     id: "demo-tx-5",
-    title: "Ceramic wash basins & fittings",
-    category: "Sanitaryware",
+    title: "Demolition brick rubble (Grade C clearance)",
+    category: "Bricks & Blocks",
     location: "RS Puram",
-    quantity: 8,
+    quantity: 120,
     unit: "pieces",
-    amount: 10400,
-    weightKg: 128,
-    buyerName: "Sri Lakshmi Interiors",
+    amount: 0,
+    weightKg: 380,
+    buyerName: "Pollachi Rd C&D Intake",
     isDemo: true,
   },
 ];
@@ -169,15 +193,23 @@ function orderStopsNearestNeighbor(orders: PoolOrderInput[]): PoolOrderInput[] {
 
 export function evaluatePoolSelection(
   orders: PoolOrderInput[],
-  vehicleId: VehicleId = "tata_ace"
+  vehicleId: VehicleId = "tata_ace",
+  options: PoolEvaluationOptions = {}
 ): PoolEvaluation {
   const vehicle = VEHICLES[vehicleId] ?? VEHICLES.tata_ace;
+  const routeToRecyclingHub = Boolean(options.routeToRecyclingHub);
+  const hub = getRecyclingHub();
 
   if (orders.length === 0) {
     return {
       vehicle,
       orderedStops: [],
       routeAreaSummary: "No stops selected",
+      routeToRecyclingHub,
+      recyclingHubName: routeToRecyclingHub ? hub.name : null,
+      recyclingLegKm: 0,
+      recyclerScrapPayoutInr: 0,
+      hasMixedFinishWarning: false,
       combinedWeightKg: 0,
       utilizationPct: 0,
       overCapacity: false,
@@ -197,22 +229,37 @@ export function evaluatePoolSelection(
   const utilizationPct = Math.round((combinedWeightKg / vehicle.capacityKg) * 100);
   const overCapacity = combinedWeightKg > vehicle.capacityKg;
 
-  // Calculate multi-stop road distance (approach 4 km + legs between stops + final 5 km drop-off)
-  let legKm = 9;
+  // Approach 4 km + pickup legs + final drop-off (either 5 km local or road leg to Pollachi Rd C&D Plant)
+  let legKm = 4;
   for (let i = 0; i < ordered.length - 1; i++) {
     legKm += roadDistanceKm(ordered[i].location, ordered[i + 1].location);
   }
+  const recyclingLegKm = routeToRecyclingHub
+    ? roadDistanceKm(ordered[ordered.length - 1].location, hub.name)
+    : 0;
+  legKm += routeToRecyclingHub ? recyclingLegKm : 5;
+
   const totalRouteKm = Math.round(legKm * 10) / 10;
 
-  // Driver quote scales cleanly with distance and stop count (each extra stop +₹200 loading fee)
+  // Driver quote scales cleanly with distance and stop count
   const stopHandlingInr = Math.max(0, ordered.length - 1) * 220;
   const rawCost = vehicle.baseFareInr + totalRouteKm * vehicle.ratePerKmInr + stopHandlingInr;
   const vehicleCostInr = Math.round(rawCost / 50) * 50;
 
   const fuelCostInr = Math.round(totalRouteKm * vehicle.fuelCostPerKmInr);
+
+  // Authorized C&D plant scrap/aggregate intake payout (~₹0.90/kg for fungible bulk routed to hub)
+  const fungibleWeightKg = ordered.reduce(
+    (sum, o, i) => (getMaterialClass(o.category) === "FUNGIBLE_BULK" ? sum + weights[i] : sum),
+    0
+  );
+  const recyclerScrapPayoutInr = routeToRecyclingHub
+    ? Math.round((fungibleWeightKg * 0.9) / 50) * 50
+    : 0;
+
   const driverNetProfitInr = Math.max(
     0,
-    vehicleCostInr - fuelCostInr - vehicle.maintenanceBufferInr
+    vehicleCostInr + recyclerScrapPayoutInr - fuelCostInr - vehicle.maintenanceBufferInr
   );
 
   // Split cost proportionally by weight; compare each stop against solo vehicle hire
@@ -226,15 +273,15 @@ export function evaluatePoolSelection(
       : Math.round((vehicleCostInr * weightKg) / combinedWeightKg);
     allocated += shareInr;
 
-    const soloEstimateInr = Math.round(
-      (vehicle.soloMinTripInr + (weightKg / vehicle.capacityKg) * 450) / 50
-    ) * 50;
+    const soloEstimateInr =
+      Math.round((vehicle.soloMinTripInr + (weightKg / vehicle.capacityKg) * 450) / 50) * 50;
     const savingsInr = Math.max(0, soloEstimateInr - shareInr);
     const savingsPct = soloEstimateInr > 0 ? Math.round((savingsInr / soloEstimateInr) * 100) : 0;
 
     return {
       ...order,
       weightKg,
+      materialClass: getMaterialClass(order.category),
       localityName: loc.name,
       zone: loc.zone,
       shareInr,
@@ -244,23 +291,33 @@ export function evaluatePoolSelection(
     };
   });
 
+  const finishCount = orderedStops.filter((s) => s.materialClass === "FINISH").length;
+  const hasMixedFinishWarning = finishCount >= 2;
+
   const totalSoloCostInr = orderedStops.reduce((s, o) => s + o.soloEstimateInr, 0);
   const totalBuyerSavingsInr = Math.max(0, totalSoloCostInr - vehicleCostInr);
 
-  // Solo trips avoided ≈ (n - 1) * 10 km * 0.27 kg CO2/km for light commercial trucks
   const avoidedKm = Math.max(0, (ordered.length - 1) * 10.5);
   const co2SavedVsSoloTripsKg = Math.round(avoidedKm * 0.27 * 10) / 10;
 
   const uniqueAreas = Array.from(new Set(orderedStops.map((s) => s.localityName)));
-  const routeAreaSummary =
+  const baseAreaSummary =
     uniqueAreas.length <= 3
       ? uniqueAreas.join(" → ")
       : `${uniqueAreas.slice(0, 2).join(" → ")} +${uniqueAreas.length - 2} areas`;
+  const routeAreaSummary = routeToRecyclingHub
+    ? `${baseAreaSummary} → ${hub.name}`
+    : baseAreaSummary;
 
   return {
     vehicle,
     orderedStops,
     routeAreaSummary,
+    routeToRecyclingHub,
+    recyclingHubName: routeToRecyclingHub ? hub.name : null,
+    recyclingLegKm,
+    recyclerScrapPayoutInr,
+    hasMixedFinishWarning,
     combinedWeightKg,
     utilizationPct,
     overCapacity,
@@ -276,7 +333,8 @@ export function evaluatePoolSelection(
 
 export function clusterOrdersIntoPools(
   orders: PoolOrderInput[],
-  vehicleId: VehicleId = "tata_ace"
+  vehicleId: VehicleId = "tata_ace",
+  options: PoolEvaluationOptions = {}
 ): PoolEvaluation[] {
   const vehicle = VEHICLES[vehicleId] ?? VEHICLES.tata_ace;
   const remaining = [...orders];
@@ -313,7 +371,7 @@ export function clusterOrdersIntoPools(
       }
     }
 
-    clusters.push(evaluatePoolSelection(group, vehicleId));
+    clusters.push(evaluatePoolSelection(group, vehicleId, options));
   }
 
   return clusters;

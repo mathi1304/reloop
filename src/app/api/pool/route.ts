@@ -25,18 +25,23 @@ type RawTx = {
 };
 
 function parseVehicle(v: string | null | undefined): VehicleId {
-  return v === "bolero" ? "bolero" : "tata_ace";
+  if (v === "bolero") return "bolero";
+  if (v === "eicher") return "eicher";
+  return "tata_ace";
 }
 
 export async function GET(request: NextRequest) {
   const vehicleId = parseVehicle(request.nextUrl.searchParams.get("vehicle"));
+  const routeToRecyclingHub = request.nextUrl.searchParams.get("hub") === "1";
   const forceDemo = request.nextUrl.searchParams.get("demo") === "1";
 
   if (!isSupabaseConfigured() || forceDemo) {
     return NextResponse.json({
       mode: "demo",
       orders: SAMPLE_COIMBATORE_ORDERS,
-      clusters: clusterOrdersIntoPools(SAMPLE_COIMBATORE_ORDERS, vehicleId),
+      clusters: clusterOrdersIntoPools(SAMPLE_COIMBATORE_ORDERS, vehicleId, {
+        routeToRecyclingHub,
+      }),
       savedPools: [],
     });
   }
@@ -50,7 +55,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       mode: "demo",
       orders: SAMPLE_COIMBATORE_ORDERS,
-      clusters: clusterOrdersIntoPools(SAMPLE_COIMBATORE_ORDERS, vehicleId),
+      clusters: clusterOrdersIntoPools(SAMPLE_COIMBATORE_ORDERS, vehicleId, {
+        routeToRecyclingHub,
+      }),
       savedPools: [],
     });
   }
@@ -95,7 +102,7 @@ export async function GET(request: NextRequest) {
     mode: liveOrders.length > 0 ? "live" : "demo_fallback",
     liveCount: liveOrders.length,
     orders: liveOrders,
-    clusters: clusterOrdersIntoPools(ordersToCluster, vehicleId),
+    clusters: clusterOrdersIntoPools(ordersToCluster, vehicleId, { routeToRecyclingHub }),
     savedPools: poolsRes.data ?? [],
   });
 }
@@ -114,6 +121,7 @@ export async function POST(request: NextRequest) {
     vehicleId?: string;
     transactionIds?: string[];
     customArea?: string;
+    routeToRecyclingHub?: boolean;
   };
 
   try {
@@ -168,7 +176,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const evaluation = evaluatePoolSelection(orders, vehicleId);
+  const evaluation = evaluatePoolSelection(orders, vehicleId, {
+    routeToRecyclingHub: Boolean(body.routeToRecyclingHub),
+  });
   if (evaluation.overCapacity) {
     return NextResponse.json(
       {
