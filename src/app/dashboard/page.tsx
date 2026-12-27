@@ -78,6 +78,7 @@ export default async function Dashboard({
     { Icon: Store, label: "Marketplace", href: "/marketplace" },
     { Icon: Truck, label: "Transport Pooling", href: "/transport" },
     { Icon: QrCode, label: "QR & Certificates", href: "/handover" },
+    { Icon: Clock, label: "Order History", href: "/history" },{ Icon: Search, label: "How it works", href: "/how-it-works" },
     { Icon: ChartColumn, label: "Analytics", href: "/impact" },
     { Icon: Repeat, label: "Switch Buy/Sell", href: "/choose" },
   ];

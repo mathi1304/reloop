@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const LINKS = ["Marketplace", "Dashboard", "Transport", "Handover", "Impact"];
+const LINKS = ["Marketplace", "Dashboard", "Transport", "Handover","History", "Impact"];
 const pill = "rounded-full bg-cream px-4 py-2 text-forest";
 
 export default function NavLinks({ signedIn, signOut }: { signedIn: boolean; signOut: () => Promise<void> }) {
