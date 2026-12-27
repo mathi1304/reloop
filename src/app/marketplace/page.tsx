@@ -16,6 +16,7 @@ type Props = {
     near?: string;
     condition?: string;
     max?: string;
+        sort?: string;
   }>;
 };
 
@@ -81,6 +82,7 @@ const LOCAL_PREVIEW_MATERIALS: MaterialRow[] = [
 ];
 
 export default async function Marketplace({ searchParams }: Props) {
+    const { sort } = await searchParams;
   const { q, category, location, near, condition, max } = await searchParams;
   const configured = isSupabaseConfigured();
 
@@ -140,7 +142,8 @@ export default async function Marketplace({ searchParams }: Props) {
       category: category || undefined,
     }
   );
-
+  if (sort === "price") ranked.sort((a, b) => a.price - b.price);
+  if (sort === "near") ranked.sort((a, b) => a.match.distanceKm - b.match.distanceKm);
   const activeBuyerArea = near || location || "Gandhipuram";
 
   return (
@@ -206,7 +209,29 @@ export default async function Marketplace({ searchParams }: Props) {
           <SlidersHorizontal size={15} /> Match &amp; Filter
         </button>
       </form>
-
+      <div className="flex flex-wrap items-center gap-2">
+        {["", ...CATEGORIES].map((c) => (
+          <Link
+            key={c}
+            href={{ pathname: "/marketplace", query: { q, near, condition, max, sort, category: c } }}
+            className={`rounded-full border px-4 py-1.5 text-xs font-bold transition ${
+              (category ?? "") === c ? "border-forest bg-forest text-cream" : "border-ink/15 bg-white hover:border-forest"
+            }`}
+          >
+            {c || "All"}
+          </Link>
+        ))}
+        <span className="ml-auto text-xs font-semibold text-ink/60">{ranked.length} results · Sort:</span>
+        {[["", "Best match"], ["price", "Lowest price"], ["near", "Nearest"]].map(([value, label]) => (
+          <Link
+            key={label}
+            href={{ pathname: "/marketplace", query: { q, near, condition, max, category, sort: value } }}
+            className={`text-xs font-bold ${(sort ?? "") === value ? "text-forest underline" : "text-ink/50"}`}
+          >
+            {label}
+          </Link>
+        ))}
+      </div>
       {error && (
         <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
           {error.message}
