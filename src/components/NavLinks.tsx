@@ -1,30 +1,76 @@
 "use client";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const LINKS = ["Marketplace", "Dashboard", "Transport", "Handover","History", "Impact"];
-const pill = "rounded-full bg-cream px-4 py-2 text-forest";
+const AUTH_LINKS = [
+  { label: "Marketplace", href: "/marketplace" },
+  { label: "Dashboard", href: "/dashboard" },
+  { label: "Transport", href: "/transport" },
+  { label: "Handover", href: "/handover" },
+  { label: "History", href: "/history" },
+  { label: "Impact", href: "/impact" },
+];
 
-export default function NavLinks({ signedIn, signOut }: { signedIn: boolean; signOut: () => Promise<void> }) {
-  const home = usePathname() === "/";
+const GUEST_LINKS = [
+  { label: "Marketplace", href: "/marketplace" },
+  { label: "Transport", href: "/transport" },
+  { label: "How it works", href: "/how-it-works" },
+];
 
-  if (!signedIn)
+const pill = "rounded-full bg-cream px-4 py-2 text-forest transition hover:brightness-95";
+
+export default function NavLinks({
+  signedIn,
+  signOut,
+}: {
+  signedIn: boolean;
+  signOut: () => Promise<void>;
+}) {
+  const pathname = usePathname();
+  const home = pathname === "/";
+
+  const linkClass = (href: string) =>
+    pathname === href || pathname.startsWith(`${href}/`)
+      ? "text-sage underline underline-offset-4"
+      : "text-cream/85 transition hover:text-cream";
+
+  if (!signedIn) {
     return (
       <>
-        <Link href="/marketplace">Marketplace</Link>
-        <Link href="/transport">Transport</Link>
-        <Link href="/materials/new">List</Link>
-        <Link href="/login">Login</Link>
-        <Link href="/signup" className={pill}>Get Started</Link>
+        {GUEST_LINKS.map((l) => (
+          <Link key={l.href} href={l.href} className={linkClass(l.href)}>
+            {l.label}
+          </Link>
+        ))}
+        <Link href="/login" className={linkClass("/login")}>
+          Login
+        </Link>
+        <Link href="/signup" className={pill}>
+          Get Started
+        </Link>
       </>
     );
+  }
 
-  if (home) return <Link href="/choose" className={pill}>Continue →</Link>;
+  if (home) {
+    return (
+      <Link href="/choose" className={pill}>
+        Continue →
+      </Link>
+    );
+  }
 
   return (
     <>
-      {LINKS.map((l) => <Link key={l} href={`/${l.toLowerCase()}`}>{l}</Link>)}
-      <form action={signOut}><button className={pill}>Log out</button></form>
+      {AUTH_LINKS.map((l) => (
+        <Link key={l.href} href={l.href} className={linkClass(l.href)}>
+          {l.label}
+        </Link>
+      ))}
+      <form action={signOut}>
+        <button className={pill}>Log out</button>
+      </form>
     </>
   );
 }

@@ -1,30 +1,27 @@
-# ReLoop Team Handover
+# ReLoop Team Handover & Final Freeze Checklist
 
 **Live URL:** https://reloop-dusky-xi.vercel.app  
 **Repo:** https://github.com/mathi1304/reloop  
-**Stack:** Next.js 16.5, TypeScript, Tailwind 4, Supabase, Vercel
+**Stack:** Next.js 16.5, TypeScript, Tailwind 4, Leaflet + OpenStreetMap, Supabase, Vercel
 
-## Shift 1 Completed (Shanmathi · 10 PM – 4 AM)
-- Auth (`/login`, `/signup`, `/choose` Sell/Buy switcher)
-- Seller & Buyer dashboard (`/dashboard`)
-- Material listing with photo upload + base `PriceHint`
-- Marketplace filters, reservation & seller accept/reject RPCs
-- QR + 6-digit code handover, certificate, impact dashboard
-- Transport pooling demo UI, Supabase schema/RLS/storage/roles, initial Vercel deploy
+## Completed Across Shifts 1–4
+- **Shift 1 (Shanmathi):** Auth (`/login`, `/signup`, `/choose`), dashboards, photo listings, marketplace, reservation RPCs, QR/OTP handover, certificate, impact base, Supabase schema/RLS/storage/roles, Vercel deploy.
+- **Shift 2 (Joseph Vibhu):** Coimbatore geo & Haversine × 1.3, Positive/Negative Pricing engine, 0–100 Weighted Buyer Matching + API, real DB-backed Transport Pooling + `/api/pool` + `supabase/pooling_and_security.sql`, 1-Line AI Listing Autofill (`/api/ai/parse-listing`), QR phone-scan `?next=` redirect + in-app camera scanner, category-aware Impact & Certificate upgrade, Algorithm Explainer Modal, unit tests, `README.md`.
+- **Shift 3 (Shanmathi):** Live Leaflet/OpenStreetMap street map on `/transport`, marketplace category chips & sort toggles, `/history` order history, `/how-it-works`, WhatsApp Share & Copy Link, loading skeletons, `/impact/export` CSV report.
+- **Shift 4 (Joseph Vibhu):**
+  - Fixed `src/proxy.ts` so guests can browse `/materials/[id]` (and WhatsApp shared links work without forced signup redirect) while `/materials/new`, `/dashboard`, `/history`, `/handover`, `/impact`, `/choose` redirect cleanly to `/login?next=...`
+  - Added `?next=` redirect preservation to `/signup` too
+  - Fixed empty/undefined query params on `/marketplace` category & sort chips and enabled local preview detail pages
+  - Hardened `CoimbatoreRouteMap.tsx` against React StrictMode Leaflet double-init + added map legend & `invalidateSize()`
+  - Hardened `ShareButtons.tsx` clipboard fallback, `/history` zero-env guard + weight display, and enriched `/impact/export` CSV with category-aware `Weight (kg)`, `CO2e Saved (kg)`, `Dumping Saved (INR)`, and totals row
+  - Polished `/how-it-works`, `NavLinks.tsx` (active route highlight + guest "How it works"), and `/dashboard` sidebar formatting
+  - Expanded automated unit tests to `13/13` passing (`tests/csv-and-routes.test.ts`) and updated `README.md`
 
-## Shift 2 Completed (Joseph Vibhu · 4 AM – 10 AM)
-- **Core Engines (`src/lib/`):** `coimbatore.ts` (12 localities + Haversine × 1.3), `pricing.ts` (Positive Grade A/B + Negative `-₹500` to `-₹1,000` Grade C clearance), `matcher.ts` (35/30/20/15 weighted 0–100 score), `pooling.ts` (Tata Ace 1,000 kg / Bolero 1,500 kg clustering & split economics), `impact.ts` (category-aware weight & CO₂e), `listing-parser.ts` (deterministic fallback parser)
-- **Real Transport Pooling & Map:** Replaced hardcoded `ORDERS` with live Supabase `transactions`, added `POST/GET /api/pool`, interactive GPS-projected `CoimbatoreRouteMap`, and `AlgorithmExplainerModal`
-- **Security & DB Migration (`supabase/pooling_and_security.sql`):**
-  - Blocks sellers from editing `materials.status` directly (column-level `UPDATE` grant)
-  - Adds `create_transport_pool(p_area, p_vehicle_cost, p_transaction_ids)` RPC to link `transactions.pool_id`
-- **AI 1-Line Listing Autofill:** `POST /api/ai/parse-listing` (Gemini Flash + instant deterministic fallback) wired into `/materials/new` + upgraded `PriceHint`
-- **QR Handover & Scanner:** Fixed phone-scan redirect (`/handover/verify?ref=&code=` → `/login?next=...` → back), added in-app `QrScanner` (`BarcodeDetector` + manual fallback), fixed double-checkmark bug, added 5-step progress stepper
-- **Marketplace, Impact & Certificate Polish:** Match score badges & breakdowns on `/marketplace` and `/materials/[id]`, personal vs. platform totals on `/impact`, upgraded printable PDF `/certificate/[id]` with batch code + CO₂e + ₹ saved
-- **Hardening & Tests:** Guest browsing allowed while listing/reserving/pooling/verifying require sign-in; branded `error.tsx` & `not-found.tsx`; safe Server Action error redirects; `11/11` unit tests (`npm test`); full `README.md`
-
-## Action Needed After 9:00 AM (Shanmathi — 2 Minutes!)
-1. **Run `supabase/pooling_and_security.sql`** once in Supabase SQL Editor (enables direct `transactions.pool_id` linking and locks `materials.status` from direct seller edits).
-2. **Verify Vercel Deployment** at https://reloop-dusky-xi.vercel.app (redeploy from `main` if Vercel didn't auto-trigger for collaborator push).
-3. *(Optional)* Add `GEMINI_API_KEY` in Vercel Environment Variables for live Gemini Flash parsing (deterministic fallback already works automatically without it).
-4. Share `.env.local` values (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) for our final Shift 4 live E2E dry run!
+## Final Pre-Freeze Live Checks (Before 9:50 PM IST)
+1. Confirm `supabase/pooling_and_security.sql` has been executed once in Supabase SQL Editor.
+2. Confirm latest `main` is deployed cleanly on https://reloop-dusky-xi.vercel.app.
+3. Run 5-minute live demo dry-run:
+   - Browse `/marketplace` (logged out) → click card → view Match Score & WhatsApp Share → Sign in
+   - Seller `/materials/new` → click 1-line AI sample → publish listing
+   - Buyer reserves → Seller accepts on `/dashboard` → `/transport` Leaflet pooling → `/handover` QR + OTP → `/certificate/[id]` Print PDF → `/impact` CSV download
+4. **Hard Freeze at 9:50 PM IST** (no commits after freeze).

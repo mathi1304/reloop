@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { House, Package, Store, Truck, QrCode, ChartColumn, Repeat, LogOut, Users, Recycle, IndianRupee, Clock, Search, MapPin, Plus, ArrowRight } from "lucide-react";
+import { BookOpen, House, Package, Store, Truck, QrCode, ChartColumn, Repeat, LogOut, Users, Recycle, IndianRupee, Clock, Search, MapPin, Plus, ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { estimateWeightKg } from "@/lib/pricing";
 
@@ -78,7 +78,8 @@ export default async function Dashboard({
     { Icon: Store, label: "Marketplace", href: "/marketplace" },
     { Icon: Truck, label: "Transport Pooling", href: "/transport" },
     { Icon: QrCode, label: "QR & Certificates", href: "/handover" },
-    { Icon: Clock, label: "Order History", href: "/history" },{ Icon: Search, label: "How it works", href: "/how-it-works" },
+    { Icon: Clock, label: "Order History", href: "/history" },
+    { Icon: BookOpen, label: "How it works", href: "/how-it-works" },
     { Icon: ChartColumn, label: "Analytics", href: "/impact" },
     { Icon: Repeat, label: "Switch Buy/Sell", href: "/choose" },
   ];
