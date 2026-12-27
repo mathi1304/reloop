@@ -3,6 +3,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import TransportPoolClient, { type SavedPoolRow } from "@/components/TransportPoolClient";
 import type { PoolOrderInput } from "@/lib/pooling";
 
+export const dynamic = "force-dynamic";
+
 type RawTx = {
   id: string;
   amount: number;
