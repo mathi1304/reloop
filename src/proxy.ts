@@ -22,7 +22,14 @@ export async function proxy(request: NextRequest) {
       },
     }
   );
-  await supabase.auth.getClaims();
+
+  const { data } = await supabase.auth.getClaims();
+  const path = request.nextUrl.pathname;
+  const locked = ["/materials"].some((p) => path.startsWith(p));
+  if (!data?.claims && locked) {
+    return NextResponse.redirect(new URL("/signup", request.url));
+  }
+
   return response;
 }
 
