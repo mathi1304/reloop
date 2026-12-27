@@ -11,6 +11,9 @@ export default function NavLinks({ signedIn, signOut }: { signedIn: boolean; sig
   if (!signedIn)
     return (
       <>
+        <Link href="/marketplace">Marketplace</Link>
+        <Link href="/transport">Transport</Link>
+        <Link href="/materials/new">List</Link>
         <Link href="/login">Login</Link>
         <Link href="/signup" className={pill}>Get Started</Link>
       </>

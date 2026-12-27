@@ -3,8 +3,13 @@ import Link from "next/link";
 export default function AuthShell({ tab, children }: { tab: "login" | "signup"; children: React.ReactNode }) {
   const tabClass = (on: boolean) => `border-b-2 pb-3 text-center font-bold ${on ? "border-forest" : "border-ink/10 text-ink/40"}`;
   return (
-    <main className="fixed inset-0 z-50 overflow-auto bg-forest bg-cover bg-center"
-      style={{ backgroundImage: "linear-gradient(90deg,rgba(20,36,27,.95),rgba(20,36,27,.55)),url(/auth.png)" }}>
+    <main
+      className="fixed inset-0 z-50 overflow-auto bg-forest"
+      style={{
+        backgroundImage:
+          "radial-gradient(circle at 20% 20%, rgba(155, 196, 128, 0.22), transparent 45%), linear-gradient(135deg, #14241b 0%, #0b1610 100%)",
+      }}
+    >
       <div className="mx-auto grid min-h-full max-w-6xl items-center gap-10 p-6 lg:grid-cols-2">
         <div className="hidden text-cream lg:block">
           <Link href="/" className="text-4xl font-extrabold">reloop<span className="text-sage">.</span></Link>

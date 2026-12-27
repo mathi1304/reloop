@@ -3,12 +3,15 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { House, Package, Store, Truck, QrCode, ChartColumn, Repeat, LogOut, Users, Recycle, IndianRupee, Clock, Search, MapPin, Plus, ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { estimateWeightKg } from "@/lib/pricing";
 
 async function respond(form: FormData) {
   "use server";
   const supabase = await createClient();
   const { error } = await supabase.rpc("respond_reservation", { p_reservation: form.get("id"), p_accept: form.get("accept") === "yes" });
-  if (error) throw new Error(error.message);
+  if (error) {
+    redirect(`/dashboard?error=${encodeURIComponent(error.message)}`);
+  }
   revalidatePath("/dashboard");
 }
 
@@ -20,16 +23,20 @@ async function signOut() {
 }
 
 type Request = { id: string; status: string; buyer_id: string; created_at: string; materials: { title: string; image_url: string | null } | null; buyer: { full_name: string } | null };
-type Tx = { amount: number; materials: { quantity: number; unit: string } | null };
+type Tx = { amount: number; materials: { category: string; quantity: number; unit: string } | null };
 
-const KG: Record<string, number> = { kg: 1, bags: 50, pieces: 2, "sq.ft": 2 };
 const card = "rounded-2xl border border-ink/5 bg-white p-5 shadow-[0_8px_30px_rgba(20,36,27,0.07)]";
 const BADGE: Record<string, string> = { pending: "bg-amber-100 text-amber-800", accepted: "bg-green-100 text-green-800", rejected: "bg-red-100 text-red-800" };
 
-export default async function Dashboard() {
+export default async function Dashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error: actionError } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?next=/dashboard");
 
   const { data: profile } = await supabase.from("profiles").select("full_name, role").eq("id", user.id).single();
   const seller = profile?.role === "seller";
@@ -39,12 +46,23 @@ export default async function Dashboard() {
     supabase.from("reservations").select("id, status, buyer_id, created_at, materials(title, image_url), buyer:profiles!reservations_buyer_id_fkey(full_name)").eq(col, user.id).order("created_at", { ascending: false }),
     supabase.from("materials").select("*").eq("seller_id", user.id).order("created_at", { ascending: false }),
     supabase.from("materials").select("*").eq("status", "available").order("created_at", { ascending: false }).limit(3),
-    supabase.from("transactions").select("amount, materials(quantity, unit)").eq(col, user.id).eq("status", "completed"),
+    supabase.from("transactions").select("amount, materials(category, quantity, unit)").eq(col, user.id).eq("status", "completed"),
   ]);
   const requests = (res.data ?? []) as unknown as Request[];
   const listings = own.data ?? [];
   const done = (tx.data ?? []) as unknown as Tx[];
-  const kg = Math.round(done.reduce((s, t) => s + Number(t.materials?.quantity ?? 0) * (KG[t.materials?.unit ?? ""] ?? 1), 0));
+  const kg = Math.round(
+    done.reduce(
+      (s, t) =>
+        s +
+        estimateWeightKg(
+          t.materials?.category ?? "Other",
+          Number(t.materials?.quantity ?? 0),
+          t.materials?.unit ?? "pieces"
+        ),
+      0
+    )
+  );
   const value = done.reduce((s, t) => s + Number(t.amount), 0);
 
   const stats = [
@@ -90,7 +108,19 @@ export default async function Dashboard() {
           </div>
         </div>
 
-        <section className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-3xl bg-forest bg-cover bg-right p-8 text-cream" style={{ backgroundImage: "linear-gradient(90deg,#14241b 35%,rgba(20,36,27,.35)),url(/hero.png)" }}>
+        {actionError && (
+          <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+            {actionError}
+          </p>
+        )}
+
+        <section
+          className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-3xl bg-forest p-8 text-cream"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 85% 20%, rgba(155, 196, 128, 0.25), transparent 50%), linear-gradient(90deg, #14241b 35%, #1d3527 100%)",
+          }}
+        >
           <svg aria-hidden viewBox="0 0 300 100" className="absolute bottom-0 right-0 h-full fill-sage opacity-20">
             {[40, 70, 55, 90, 65, 80].map((h, i) => <rect key={i} x={i * 50} y={100 - h} width="36" height={h} rx="3" />)}
           </svg>
@@ -163,7 +193,7 @@ export default async function Dashboard() {
           ) : (
             <section className={card}>
               <h2 className="text-lg font-extrabold">Transport pooling</h2>
-              <p className="mb-4 text-ink/50">Share one vehicle with nearby buyers (demo).</p>
+              <p className="mb-4 text-ink/50">Cluster nearby Coimbatore orders onto one Tata Ace or Bolero trip and split costs fairly by weight.</p>
               <Link href="/transport" className="btn">Plan pooling →</Link>
             </section>
           )}
