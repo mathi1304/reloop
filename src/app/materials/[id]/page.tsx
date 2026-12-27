@@ -1,12 +1,19 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { Leaf, Lock, MapPin, ShieldCheck, Sparkles, Truck } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { scoreListingMatch } from "@/lib/matcher";
-import { CONDITION_TO_GRADE, suggestPricing, type MaterialCondition } from "@/lib/pricing";
+import {
+  CONDITION_TO_GRADE,
+  getMaterialClass,
+  suggestPricing,
+  type MaterialCondition,
+} from "@/lib/pricing";
 import { computeSingleLotImpact } from "@/lib/impact";
 import { LOCAL_PREVIEW_MATERIALS, type MaterialRecord } from "@/lib/preview-materials";
+import SellerListingControls from "@/components/SellerListingControls";
 
 async function reserve(form: FormData) {
   "use server";
@@ -20,17 +27,84 @@ async function reserve(form: FormData) {
   redirect(`/materials/${id}?${error ? `error=${encodeURIComponent(error.message)}` : "sent=1"}`);
 }
 
+async function updateListing(form: FormData) {
+  "use server";
+  const id = String(form.get("id") ?? "");
+  if (!isSupabaseConfigured() || !id) redirect("/marketplace");
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect(`/login?next=/materials/${id}`);
+
+  const title = String(form.get("title") ?? "").trim();
+  const location = String(form.get("location") ?? "").trim();
+  const description = String(form.get("description") ?? "").trim();
+  const price = Number(form.get("price"));
+  const quantity = Number(form.get("quantity"));
+
+  if (!title || !location || !Number.isFinite(price) || price < 0 || !Number.isFinite(quantity) || quantity <= 0) {
+    redirect(`/materials/${id}?error=${encodeURIComponent("Enter valid title, location, quantity, and price.")}`);
+  }
+
+  // Explicitly never update status — status transitions belong strictly to RPCs
+  const { error } = await supabase
+    .from("materials")
+    .update({ title, location, description, price, quantity })
+    .eq("id", id)
+    .eq("seller_id", user.id)
+    .eq("status", "available");
+
+  if (error) {
+    redirect(`/materials/${id}?error=${encodeURIComponent(error.message)}`);
+  }
+
+  revalidatePath(`/materials/${id}`);
+  revalidatePath("/marketplace");
+  revalidatePath("/dashboard");
+  redirect(`/materials/${id}?updated=1`);
+}
+
+async function deleteListing(form: FormData) {
+  "use server";
+  const id = String(form.get("id") ?? "");
+  if (!isSupabaseConfigured() || !id) redirect("/marketplace");
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect(`/login?next=/materials/${id}`);
+
+  const { error } = await supabase
+    .from("materials")
+    .delete()
+    .eq("id", id)
+    .eq("seller_id", user.id)
+    .eq("status", "available");
+
+  if (error) {
+    redirect(`/materials/${id}?error=${encodeURIComponent(error.message)}`);
+  }
+
+  revalidatePath("/marketplace");
+  revalidatePath("/dashboard");
+  redirect("/dashboard");
+}
+
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ sent?: string; error?: string }>;
+  searchParams: Promise<{ sent?: string; updated?: string; error?: string }>;
 };
 
 export default async function MaterialDetails({ params, searchParams }: Props) {
   const { id } = await params;
-  const { sent, error } = await searchParams;
+  const { sent, updated, error } = await searchParams;
 
-  let m: MaterialRecord | null = null;
+  let m: (MaterialRecord & { seller_id?: string }) | null = null;
   let signedIn = false;
+  let currentUserId: string | null = null;
 
   if (isSupabaseConfigured()) {
     const supabase = await createClient();
@@ -38,13 +112,16 @@ export default async function MaterialDetails({ params, searchParams }: Props) {
       supabase.from("materials").select("*").eq("id", id).single(),
       supabase.auth.getUser(),
     ]);
-    m = row as MaterialRecord | null;
+    m = row as (MaterialRecord & { seller_id?: string }) | null;
     signedIn = Boolean(authData.user);
+    currentUserId = authData.user?.id ?? null;
   } else {
     m = LOCAL_PREVIEW_MATERIALS.find((item) => item.id === id) ?? null;
   }
 
   if (!m) notFound();
+  const isOwner = Boolean(currentUserId && m.seller_id && currentUserId === m.seller_id);
+  const materialClass = getMaterialClass(m.category);
 
   const condition = (
     m.condition === "new" || m.condition === "good" || m.condition === "fair"
@@ -135,6 +212,9 @@ export default async function MaterialDetails({ params, searchParams }: Props) {
             <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-ink/75">
               {gradeMeta.label}
             </span>
+            <span className="rounded-full bg-cream px-3 py-1 text-xs font-bold text-forest">
+              {materialClass === "FINISH" ? "FINISH · Single-Site Lot" : "FUNGIBLE BULK · Poolable"}
+            </span>
           </div>
           <h1 className="text-3xl font-extrabold capitalize">{m.title}</h1>
         </div>
@@ -184,7 +264,25 @@ export default async function MaterialDetails({ params, searchParams }: Props) {
           </div>
         </div>
 
-        {sent ? (
+        {updated && (
+          <div className="flex items-center gap-2 rounded-2xl bg-sage/35 p-4 text-sm font-bold text-forest">
+            <ShieldCheck size={18} />
+            Listing details updated cleanly.
+          </div>
+        )}
+
+        {isOwner && m.status === "available" ? (
+          <SellerListingControls
+            id={m.id}
+            title={m.title}
+            price={Number(m.price)}
+            quantity={Number(m.quantity)}
+            location={m.location}
+            description={m.description ?? ""}
+            onUpdate={updateListing}
+            onDelete={deleteListing}
+          />
+        ) : sent ? (
           <div className="flex items-center gap-2 rounded-2xl bg-sage/35 p-4 text-sm font-bold text-forest">
             <ShieldCheck size={18} />
             Reservation request sent! Waiting for the seller to accept on their dashboard.
