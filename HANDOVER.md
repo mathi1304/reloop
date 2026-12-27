@@ -1,39 +1,30 @@
-# ReLoop Handover
+# ReLoop Team Handover
 
-**Live URL:** <paste Vercel URL>
-**Stack:** Next.js 16, TypeScript, Tailwind 4, Supabase, Vercel
+**Live URL:** https://reloop-dusky-xi.vercel.app  
+**Repo:** https://github.com/mathi1304/reloop  
+**Stack:** Next.js 16.5, TypeScript, Tailwind 4, Supabase, Vercel
 
-## Done
-Signup/login with roles, listing with photo, marketplace filters, reserve → accept/reject,
-QR/code handover, certificate, impact dashboard, rule-based pricing, pooling UI (demo data)
+## Shift 1 Completed (Shanmathi · 10 PM – 4 AM)
+- Auth (`/login`, `/signup`, `/choose` Sell/Buy switcher)
+- Seller & Buyer dashboard (`/dashboard`)
+- Material listing with photo upload + base `PriceHint`
+- Marketplace filters, reservation & seller accept/reject RPCs
+- QR + 6-digit code handover, certificate, impact dashboard
+- Transport pooling demo UI, Supabase schema/RLS/storage/roles, initial Vercel deploy
 
-## Routes (src/app)
-/ , /login, /signup, /dashboard, /marketplace, /materials/new, /materials/[id],
-/transport, /handover, /handover/verify, /certificate/[id], /impact
-Shared: src/lib (Supabase clients, constants), src/components/PriceHint.tsx, src/proxy.ts
+## Shift 2 Completed (Joseph Vibhu · 4 AM – 10 AM)
+- **Core Engines (`src/lib/`):** `coimbatore.ts` (12 localities + Haversine × 1.3), `pricing.ts` (Positive Grade A/B + Negative `-₹500` to `-₹1,000` Grade C clearance), `matcher.ts` (35/30/20/15 weighted 0–100 score), `pooling.ts` (Tata Ace 1,000 kg / Bolero 1,500 kg clustering & split economics), `impact.ts` (category-aware weight & CO₂e), `listing-parser.ts` (deterministic fallback parser)
+- **Real Transport Pooling & Map:** Replaced hardcoded `ORDERS` with live Supabase `transactions`, added `POST/GET /api/pool`, interactive GPS-projected `CoimbatoreRouteMap`, and `AlgorithmExplainerModal`
+- **Security & DB Migration (`supabase/pooling_and_security.sql`):**
+  - Blocks sellers from editing `materials.status` directly (column-level `UPDATE` grant)
+  - Adds `create_transport_pool(p_area, p_vehicle_cost, p_transaction_ids)` RPC to link `transactions.pool_id`
+- **AI 1-Line Listing Autofill:** `POST /api/ai/parse-listing` (Gemini Flash + instant deterministic fallback) wired into `/materials/new` + upgraded `PriceHint`
+- **QR Handover & Scanner:** Fixed phone-scan redirect (`/handover/verify?ref=&code=` → `/login?next=...` → back), added in-app `QrScanner` (`BarcodeDetector` + manual fallback), fixed double-checkmark bug, added 5-step progress stepper
+- **Marketplace, Impact & Certificate Polish:** Match score badges & breakdowns on `/marketplace` and `/materials/[id]`, personal vs. platform totals on `/impact`, upgraded printable PDF `/certificate/[id]` with batch code + CO₂e + ₹ saved
+- **Hardening & Tests:** Guest browsing allowed while listing/reserving/pooling/verifying require sign-in; branded `error.tsx` & `not-found.tsx`; safe Server Action error redirects; `11/11` unit tests (`npm test`); full `README.md`
 
-## Database (supabase/schema.sql, storage.sql; already run)
-profiles, materials, reservations, transactions, transport_pools, handovers,
-impact_records. RLS on all. Bucket: material-images.
-Auth: email/password, email confirmation off.
-
-## RPC contracts
-- reserve_material(p_material uuid) → reservation id (buyer only)
-- respond_reservation(p_reservation uuid, p_accept boolean) (seller only)
-- verify_handover(p_reference text, p_code text) → transaction id (buyer only)
-
-## Env (.env.local and Vercel)
-NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-
-## Integration work
-- Pooling: replace ORDERS in transport/page.tsx with real transactions; save to
-  transport_pools and transactions.pool_id (needs new update policy/RPC)
-- QR: works end to end; add in-app camera scanning if needed
-
-## Known issues
-- QR scan needs the buyer already logged in
-- Sellers can edit their listing status directly; restrict before production
-- Impact weights are assumed averages and totals are platform-wide
-## Latest changes
-- /choose: user picks Sell or Buy after every login/signup (run supabase/roles.sql)
-- New dashboard and login/signup design
+## Action Needed After 9:00 AM (Shanmathi — 2 Minutes!)
+1. **Run `supabase/pooling_and_security.sql`** once in Supabase SQL Editor (enables direct `transactions.pool_id` linking and locks `materials.status` from direct seller edits).
+2. **Verify Vercel Deployment** at https://reloop-dusky-xi.vercel.app (redeploy from `main` if Vercel didn't auto-trigger for collaborator push).
+3. *(Optional)* Add `GEMINI_API_KEY` in Vercel Environment Variables for live Gemini Flash parsing (deterministic fallback already works automatically without it).
+4. Share `.env.local` values (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) for our final Shift 4 live E2E dry run!
