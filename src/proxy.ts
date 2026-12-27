@@ -2,6 +2,17 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
+// Routes that require an authenticated account (guest browsing remains open on
+// /, /marketplace, /materials/[id], /transport, and /how-it-works).
+const AUTH_REQUIRED_PREFIXES = [
+  "/materials/new",
+  "/dashboard",
+  "/history",
+  "/handover",
+  "/impact",
+  "/choose",
+];
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   if (!isSupabaseConfigured()) {
@@ -25,9 +36,15 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
-  const locked = ["/materials"].some((p) => path.startsWith(p));
-  if (!data?.claims && locked) {
-    return NextResponse.redirect(new URL("/signup", request.url));
+  const requiresAuth = AUTH_REQUIRED_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`)
+  );
+
+  if (!data?.claims && requiresAuth) {
+    const nextTarget = `${path}${request.nextUrl.search}`;
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("next", nextTarget);
+    return NextResponse.redirect(loginUrl);
   }
 
   return response;

@@ -4,8 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { CATEGORIES } from "@/lib/constants";
 import { COIMBATORE_LOCALITIES } from "@/lib/coimbatore";
-import { rankListingsForBuyer, type MatchableListing } from "@/lib/matcher";
+import { rankListingsForBuyer } from "@/lib/matcher";
 import { CONDITION_TO_GRADE, type MaterialCondition } from "@/lib/pricing";
+import { LOCAL_PREVIEW_MATERIALS, type MaterialRecord } from "@/lib/preview-materials";
 import AlgorithmExplainerModal from "@/components/AlgorithmExplainerModal";
 
 type Props = {
@@ -16,77 +17,23 @@ type Props = {
     near?: string;
     condition?: string;
     max?: string;
-        sort?: string;
+    sort?: string;
   }>;
 };
 
-type MaterialRow = MatchableListing & {
-  image_url: string | null;
-  description: string | null;
-  status: string;
-};
-
-const LOCAL_PREVIEW_MATERIALS: MaterialRow[] = [
-  {
-    id: "preview-tiles",
-    title: "Unused Vitrified Floor Tiles (600x600mm)",
-    category: "Tiles",
-    condition: "new",
-    price: 44,
-    quantity: 180,
-    unit: "sq.ft",
-    location: "RS Puram",
-    image_url: null,
-    description: "Unopened boxes left over from residential handover.",
-    status: "available",
-  },
-  {
-    id: "preview-bricks",
-    title: "Salvaged Chamber Red Bricks",
-    category: "Bricks & Blocks",
-    condition: "good",
-    price: 6,
-    quantity: 500,
-    unit: "pieces",
-    location: "Peelamedu",
-    image_url: null,
-    description: "Cleanly stacked bricks from compound wall remodel.",
-    status: "available",
-  },
-  {
-    id: "preview-rubble",
-    title: "Demolition Brick Rubble (Subsidized Clearance)",
-    category: "Bricks & Blocks",
-    condition: "fair",
-    price: 0,
-    quantity: 450,
-    unit: "pieces",
-    location: "Singanallur",
-    image_url: null,
-    description: "Grade C rubble lot for landfill-free road/fill reuse.",
-    status: "available",
-  },
-  {
-    id: "preview-steel",
-    title: "12mm TMT Steel Rebar Surplus",
-    category: "Steel",
-    condition: "good",
-    price: 46,
-    quantity: 220,
-    unit: "kg",
-    location: "Saravanampatti",
-    image_url: null,
-    description: "Straight lengths from commercial slab pouring.",
-    status: "available",
-  },
-];
+function buildQuery(params: Record<string, string | undefined>): Record<string, string> {
+  const clean: Record<string, string> = {};
+  for (const [k, v] of Object.entries(params)) {
+    if (v && v.trim().length > 0) clean[k] = v;
+  }
+  return clean;
+}
 
 export default async function Marketplace({ searchParams }: Props) {
-    const { sort } = await searchParams;
-  const { q, category, location, near, condition, max } = await searchParams;
+  const { q, category, location, near, condition, max, sort } = await searchParams;
   const configured = isSupabaseConfigured();
 
-  let materials: MaterialRow[] = [];
+  let materials: MaterialRecord[] = [];
   let error: { message: string } | null = null;
 
   if (configured) {
@@ -106,7 +53,7 @@ export default async function Marketplace({ searchParams }: Props) {
     if (max) query = query.lte("price", Number(max));
 
     const res = await query;
-    materials = (res.data ?? []) as unknown as MaterialRow[];
+    materials = (res.data ?? []) as unknown as MaterialRecord[];
     error = res.error;
   } else {
     materials = LOCAL_PREVIEW_MATERIALS.filter((m) => {
@@ -212,21 +159,37 @@ export default async function Marketplace({ searchParams }: Props) {
       <div className="flex flex-wrap items-center gap-2">
         {["", ...CATEGORIES].map((c) => (
           <Link
-            key={c}
-            href={{ pathname: "/marketplace", query: { q, near, condition, max, sort, category: c } }}
+            key={c || "all"}
+            href={{
+              pathname: "/marketplace",
+              query: buildQuery({ q, near, location, condition, max, sort, category: c }),
+            }}
             className={`rounded-full border px-4 py-1.5 text-xs font-bold transition ${
-              (category ?? "") === c ? "border-forest bg-forest text-cream" : "border-ink/15 bg-white hover:border-forest"
+              (category ?? "") === c
+                ? "border-forest bg-forest text-cream"
+                : "border-ink/15 bg-white hover:border-forest"
             }`}
           >
             {c || "All"}
           </Link>
         ))}
-        <span className="ml-auto text-xs font-semibold text-ink/60">{ranked.length} results · Sort:</span>
-        {[["", "Best match"], ["price", "Lowest price"], ["near", "Nearest"]].map(([value, label]) => (
+        <span className="ml-auto text-xs font-semibold text-ink/60">
+          {ranked.length} results · Sort:
+        </span>
+        {[
+          ["", "Best match"],
+          ["price", "Lowest price"],
+          ["near", "Nearest"],
+        ].map(([value, label]) => (
           <Link
             key={label}
-            href={{ pathname: "/marketplace", query: { q, near, condition, max, category, sort: value } }}
-            className={`text-xs font-bold ${(sort ?? "") === value ? "text-forest underline" : "text-ink/50"}`}
+            href={{
+              pathname: "/marketplace",
+              query: buildQuery({ q, near, location, condition, max, category, sort: value }),
+            }}
+            className={`text-xs font-bold ${
+              (sort ?? "") === value ? "text-forest underline" : "text-ink/50 hover:text-forest"
+            }`}
           >
             {label}
           </Link>

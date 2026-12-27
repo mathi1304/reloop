@@ -6,6 +6,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { scoreListingMatch } from "@/lib/matcher";
 import { CONDITION_TO_GRADE, suggestPricing, type MaterialCondition } from "@/lib/pricing";
 import { computeSingleLotImpact } from "@/lib/impact";
+import { LOCAL_PREVIEW_MATERIALS, type MaterialRecord } from "@/lib/preview-materials";
 
 async function reserve(form: FormData) {
   "use server";
@@ -27,14 +28,23 @@ type Props = {
 export default async function MaterialDetails({ params, searchParams }: Props) {
   const { id } = await params;
   const { sent, error } = await searchParams;
-  if (!isSupabaseConfigured()) notFound();
-  const supabase = await createClient();
-  const [{ data: m }, { data: authData }] = await Promise.all([
-    supabase.from("materials").select("*").eq("id", id).single(),
-    supabase.auth.getUser(),
-  ]);
+
+  let m: MaterialRecord | null = null;
+  let signedIn = false;
+
+  if (isSupabaseConfigured()) {
+    const supabase = await createClient();
+    const [{ data: row }, { data: authData }] = await Promise.all([
+      supabase.from("materials").select("*").eq("id", id).single(),
+      supabase.auth.getUser(),
+    ]);
+    m = row as MaterialRecord | null;
+    signedIn = Boolean(authData.user);
+  } else {
+    m = LOCAL_PREVIEW_MATERIALS.find((item) => item.id === id) ?? null;
+  }
+
   if (!m) notFound();
-  const signedIn = Boolean(authData.user);
 
   const condition = (
     m.condition === "new" || m.condition === "good" || m.condition === "fair"
