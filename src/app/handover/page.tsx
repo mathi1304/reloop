@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { CheckCircle2, Clock, FileCheck2, QrCode, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import QuickPings from "@/components/QuickPings";
 
 type Tx = {
   id: string;
@@ -156,44 +157,62 @@ export default async function Handover() {
                   <ShieldCheck size={18} />
                   Handover verified &amp; waste diversion logged.
                 </span>
-                <Link href={`/certificate/${t.id}`} className="underline">
-                  Download / Print PDF →
-                </Link>
-              </div>
-            ) : t.qr && t.handovers ? (
-              <div className="flex flex-col items-center gap-5 rounded-2xl bg-cream/65 p-5 sm:flex-row">
-                <img
-                  src={t.qr}
-                  alt="Handover QR code"
-                  className="h-44 w-44 rounded-2xl border border-ink/10 bg-white p-2 shadow-sm"
-                />
-                <div className="space-y-2 text-center sm:text-left">
-                  <p className="text-xs font-bold uppercase tracking-wide text-forest">
-                    Show QR to Buyer at Pickup
-                  </p>
-                  <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
-                    <span className="rounded-xl bg-white px-3 py-1.5 font-mono text-sm font-extrabold text-forest shadow-xs">
-                      Ref: {t.handovers.reference}
-                    </span>
-                    <span className="rounded-xl bg-forest px-3 py-1.5 font-mono text-sm font-extrabold tracking-widest text-sage">
-                      OTP: {t.handovers.code}
-                    </span>
-                  </div>
-                  <p className="text-xs text-ink/65">
-                    Buyer scans this QR (or enters the 6-digit OTP) to confirm physical receipt and
-                    unlock the Waste Diversion Certificate.
-                  </p>
+                <div className="flex flex-wrap gap-3">
+                  <Link href={`/track/${t.id}`} className="underline">
+                    Public Audit Trail
+                  </Link>
+                  <Link href={`/certificate/${t.id}`} className="underline">
+                    Download / Print PDF →
+                  </Link>
                 </div>
               </div>
+            ) : t.qr && t.handovers ? (
+              <div className="space-y-3">
+                <div className="flex flex-col items-center gap-5 rounded-2xl bg-cream/65 p-5 sm:flex-row">
+                  <img
+                    src={t.qr}
+                    alt="Handover QR code"
+                    className="h-44 w-44 rounded-2xl border border-ink/10 bg-white p-2 shadow-sm"
+                  />
+                  <div className="space-y-2 text-center sm:text-left">
+                    <p className="text-xs font-bold uppercase tracking-wide text-forest">
+                      Show QR to Buyer at Pickup
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
+                      <span className="rounded-xl bg-white px-3 py-1.5 font-mono text-sm font-extrabold text-forest shadow-xs">
+                        Ref: {t.handovers.reference}
+                      </span>
+                      <span className="rounded-xl bg-forest px-3 py-1.5 font-mono text-sm font-extrabold tracking-widest text-sage">
+                        OTP: {t.handovers.code}
+                      </span>
+                    </div>
+                    <p className="text-xs text-ink/65">
+                      Buyer scans this QR (or enters the 6-digit OTP) to confirm physical receipt
+                      and unlock the Waste Diversion Certificate.
+                    </p>
+                  </div>
+                </div>
+                <QuickPings
+                  title={t.materials?.title ?? "Material Lot"}
+                  location={t.materials?.location ?? "Coimbatore"}
+                  reference={t.handovers.reference}
+                />
+              </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cream/65 p-4">
-                <p className="text-sm text-ink/75">
-                  Meet the seller at <b>{t.materials?.location}</b> and scan their QR pass to
-                  confirm receipt.
-                </p>
-                <Link href="/handover/verify" className="btn text-sm">
-                  Verify receipt →
-                </Link>
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cream/65 p-4">
+                  <p className="text-sm text-ink/75">
+                    Meet the seller at <b>{t.materials?.location}</b> and scan their QR pass to
+                    confirm receipt.
+                  </p>
+                  <Link href="/handover/verify" className="btn text-sm">
+                    Verify receipt →
+                  </Link>
+                </div>
+                <QuickPings
+                  title={t.materials?.title ?? "Material Lot"}
+                  location={t.materials?.location ?? "Coimbatore"}
+                />
               </div>
             )}
           </article>

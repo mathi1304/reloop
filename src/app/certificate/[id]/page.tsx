@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ShieldCheck, Leaf, Recycle, IndianRupee } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -127,8 +128,14 @@ export default async function Certificate({ params }: { params: Promise<{ id: st
           </div>
         </div>
 
-        <div className="mt-8 flex justify-center print:hidden">
+        <div className="mt-8 flex flex-wrap justify-center gap-3 print:hidden">
           <PrintButton />
+          <Link
+            href={`/track/${t.id}`}
+            className="rounded-full border border-forest/25 bg-white px-5 py-3 text-sm font-bold text-forest hover:border-forest"
+          >
+            Public Audit Trail →
+          </Link>
         </div>
       </article>
     </main>
